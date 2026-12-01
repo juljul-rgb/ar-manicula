@@ -94,23 +94,31 @@
     #legende i { width: 10px; height: 10px; border-radius: 50%; flex: none; border: 1.5px solid; }
     #legende small { opacity: .6; }
     #legende.immersive i { display: none; }   /* en vue 3D, les couleurs des pastilles ne correspondent pas aux organismes */
-    /* fiche d'un organisme touché (reprise de la fiche 3D du site : verre sombre, liseré de la couleur de l'espèce) */
+    /* fiche d'un organisme touché (Ctrl+F : FICHE_AR) — reprise de la fiche 3D du site (POPUP_GLACIS) :
+       verre sombre, bord de la couleur de l'espèce, illustration naturaliste à gauche du nom,
+       profondeur et température dans une petite boîte au trait fin */
     #fiche {
       position: fixed; z-index: 12; display: none; transform: translate(-50%, calc(-100% - 14px));
-      background: rgba(14, 24, 34, .84); color: #fff; border-radius: 12px; padding: 9px 12px 8px;
-      -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: 0 8px 22px rgba(0,0,0,.35);
-      font: 13px/1.35 system-ui, sans-serif; pointer-events: none; white-space: nowrap;
+      background: rgba(8, 30, 42, .62); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+      border: 1.8px solid var(--c-esp, rgba(255,255,255,.18)); border-radius: 14px; padding: 11px 15px;
+      box-shadow: 0 8px 24px rgba(0,0,0,.3); color: #fff;
+      font-family: 'Poppins', Arial, sans-serif; pointer-events: none; white-space: nowrap;
     }
-    #fiche::after { content: ''; position: absolute; left: 50%; bottom: -6px; width: 12px; height: 12px;
-      background: rgba(14, 24, 34, .84); transform: translateX(-50%) rotate(45deg); }
-    #fiche .pe { display: flex; align-items: center; gap: 8px; border-left: 3px solid; padding-left: 8px; }
-    #fiche .pe-ico { line-height: 0; flex: none; }
-    #fiche .pe-ico svg { width: 28px; height: 28px; }
-    #fiche .pe-rond { width: 11px; height: 11px; border-radius: 50%; border: 2.5px solid; flex: none; }
-    #fiche .pe-noms { display: flex; flex-direction: column; }
-    #fiche .pe-nom { font-weight: 700; }
-    #fiche .pe-sci { font-size: 11.5px; opacity: .75; }
-    #fiche .prof { display: flex; align-items: center; gap: 6px; margin-top: 6px; padding-left: 11px; font-size: 12.5px; }
+    #fiche .pe { display: flex; align-items: center; gap: 9px; margin: 0 0 8px; }
+    #fiche .pe-ico { width: 24px; height: 24px; flex-shrink: 0; display: inline-flex; }
+    #fiche .pe-ico svg { width: 100%; height: 100%; display: block; }
+    #fiche .pe-ico-illu { width: 62px; height: 43px; }
+    #fiche .pe-ico-illu img { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 1px 2px rgba(0,0,0,.25)); }
+    #fiche .pe-ico-illu img[src*="oursin"] { filter: brightness(1.45) drop-shadow(0 0 5px rgba(255,255,255,.35)); }   /* dessins sombres éclaircis */
+    #fiche .pe-rond { width: 14px; height: 14px; margin: 5px; border-radius: 50%; border: 3px solid; box-sizing: border-box; flex-shrink: 0; }
+    #fiche .pe-noms { display: flex; flex-direction: column; line-height: 1.25; }
+    #fiche .pe-nom { font-size: 15px; font-weight: 700; color: #fff; }
+    #fiche .pe-sci { font-size: 11px; line-height: 1.15; font-style: italic; color: rgba(255,255,255,.66); }
+    #fiche .infos { display: flex; flex-direction: column; width: fit-content; max-width: 100%; margin: 2px auto 0; box-sizing: border-box;
+      padding: 3px 10px; border-radius: 9px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); }
+    #fiche .duo { display: flex; justify-content: space-between; align-items: center; gap: 18px; }
+    #fiche .val { display: flex; align-items: center; gap: 7px; font: 600 12.5px/1.85 Arial, sans-serif; color: rgba(255,255,255,.72); }
+    #fiche .val svg { width: 15px; height: 15px; flex-shrink: 0; stroke: rgba(255,255,255,.8); stroke-width: 1.7; }
     /* bouton contact (bas droite) + panneau */
     /* boutons ronds avec un titre dessous (Contact, Langue, Déplacer) */
     .bRond { display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; padding: 0;
@@ -542,7 +550,7 @@ let langue = (() => {
   return 'fr';                                  // français par défaut
 })();
 const t = cle => TEXTES[langue][cle];
-const nomEspece = (id, sp) => (langue === 'en' && NOMS_EN[id]) || (sp && sp.nom) || id;
+const nomEspece = (id, sp) => (langue === 'en' && ((sp && sp.nom_en) || NOMS_EN[id])) || (sp && sp.nom) || id;
 const nombre = (v, d) => v.toFixed(d).replace('.', langue === 'fr' ? ',' : '.');
 const MODELE   = p.get('modele') || './zone3_3d.glb';
 // Orientations testées par le bouton « Axe » : rotation appliquée au modèle avant de le poser.
@@ -1061,6 +1069,7 @@ precharge.modele.then(buf => loader.parse(buf, './', gltf => {
     }));
   });
   orient.add(modele);
+  resoudreModele();
   creerNappe();
   ajuster();
   chargerDessus();
@@ -1390,13 +1399,307 @@ function texturePastille() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
+// ---------- Espèces illustrées (Ctrl+F : ILLU_AR) — portage de js/index/28-3d-illustrations.js du site ----------
+// Vue immersive : chaque espèce est faite à partir de son illustration naturaliste (naturaliste/*.webp),
+// plaquée sur une forme 3D, exactement comme le mode immersif du site :
+//   'silhouette' : contour du dessin gonflé, dessin plaqué des deux côtés (poissons, qui ondulent)
+//   'modele'     : vraie forme 3D aux couleurs du dessin (oursin : corps + piquants ; anémone : couronne)
+//   'boule'      : boule au feutre du dessin (codium)        'croix' : deux plans croisés (gorgone)
+//   'sol'        : à plat sur le fond (étoile de mer)
+// Espèce sans illustration, ou dessin introuvable : ancienne forme géométrique.
+const ILLU_ECHELLE = 1.6 * +(p.get('illu') ?? 2.45);    // site : 1,6 × taille réelle ; AR : × 2,45 (3,5 puis -30 % : touchaient le relief)
+const ILLU_EPAISSEUR = 0.55;
+const ILLU_DEF = 512;                                   // largeur des textures (les dessins sont déjà fournis à 512 px)
+const ILLU_FORMES = {
+  castagnole:      { forme: 'silhouette', taille: 0.12 },
+  girelle:         { forme: 'silhouette', taille: 0.18 },
+  girelle_paon:    { forme: 'silhouette', taille: 0.20 },
+  sar:             { forme: 'silhouette', taille: 0.30 },
+  serran:          { forme: 'silhouette', taille: 0.22 },
+  holothurie:      { forme: 'silhouette', taille: 0.28, couche: true, epaisseur: 1.1 },
+  oursin:          { forme: 'modele', modele: 'oursin', taille: 0.13 * 0.7 },   // AR : -30 % (jugés trop gros)
+  codium_boule:    { forme: 'boule', taille: 0.14 * 0.7 },                     // AR : -30 %
+  anemone:         { forme: 'modele', modele: 'anemone', taille: 0.14 },
+  etoile_de_mer:   { forme: 'sol', taille: 0.20 },
+  gorgone_blanche: { forme: 'croix', taille: 0.35 * 0.7 },                     // AR : -30 %
+};
+function illuReglage(sp) {
+  if (p.get('illu') === '0' || !sp || !sp.illustration || !ILLU_FORMES[sp.illustration]) return null;
+  return { image: sp.illustration, ...ILLU_FORMES[sp.illustration] };
+}
+// Image -> toile (couleurs du bord recopiées sous le transparent : pas de liseré sombre)
+const illuCache = {};
+function illuImage(nom) {
+  if (illuCache[nom]) return illuCache[nom];
+  return illuCache[nom] = new Promise((ok, ko) => {
+    const im = new Image();
+    im.onload = () => {
+      const w = Math.min(ILLU_DEF, im.naturalWidth), h = Math.round(w * im.naturalHeight / im.naturalWidth);
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const cx = cv.getContext('2d', { willReadFrequently: true });
+      cx.drawImage(im, 0, 0, w, h);
+      const d = cx.getImageData(0, 0, w, h), px = d.data, n = w * h;
+      const masque = new Uint8Array(n), connu = new Uint8Array(n);
+      for (let i = 0; i < n; i++) { masque[i] = px[i * 4 + 3] > 110 ? 1 : 0; connu[i] = px[i * 4 + 3] > 8 ? 1 : 0; }
+      for (let pass = 0; pass < 8; pass++) {
+        const neuf = [];
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const k = y * w + x; if (connu[k]) continue;
+          let r = 0, g = 0, b = 0, c = 0;
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+            const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+            const q = yy * w + xx; if (!connu[q]) continue;
+            r += px[q * 4]; g += px[q * 4 + 1]; b += px[q * 4 + 2]; c++;
+          }
+          if (c) neuf.push(k, r / c, g / c, b / c);
+        }
+        for (let j = 0; j < neuf.length; j += 4) { const k = neuf[j]; px[k * 4] = neuf[j + 1]; px[k * 4 + 1] = neuf[j + 2]; px[k * 4 + 2] = neuf[j + 3]; connu[k] = 1; }
+        if (!neuf.length) break;
+      }
+      cx.putImageData(d, 0, 0);
+      ok({ toile: cv, w, h, masque });
+    };
+    im.onerror = () => { delete illuCache[nom]; ko(new Error('illustration ' + nom)); };
+    im.src = './naturaliste/' + nom + '.webp';
+  });
+}
+// Distance au bord du masque (chanfrein), en pixels
+function illuDistance(m, w, h) {
+  const D = new Float32Array(w * h), G = 1e9;
+  for (let k = 0; k < w * h; k++) D[k] = m[k] ? G : 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = y * w + x; if (!D[k]) continue; let v = D[k];
+    v = x > 0 ? Math.min(v, D[k - 1] + 1) : Math.min(v, 1);
+    v = y > 0 ? Math.min(v, D[k - w] + 1) : Math.min(v, 1);
+    if (x > 0 && y > 0) v = Math.min(v, D[k - w - 1] + 1.414);
+    if (x < w - 1 && y > 0) v = Math.min(v, D[k - w + 1] + 1.414);
+    D[k] = v;
+  }
+  for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) {
+    const k = y * w + x; if (!D[k]) continue; let u = D[k];
+    u = x < w - 1 ? Math.min(u, D[k + 1] + 1) : Math.min(u, 1);
+    u = y < h - 1 ? Math.min(u, D[k + w] + 1) : Math.min(u, 1);
+    if (x < w - 1 && y < h - 1) u = Math.min(u, D[k + w + 1] + 1.414);
+    if (x > 0 && y < h - 1) u = Math.min(u, D[k + w - 1] + 1.414);
+    D[k] = u;
+  }
+  return D;
+}
+// SILHOUETTE GONFLÉE dans le plan XZ (X = longueur, Z = hauteur), épaisseur selon Y
+function illuSilhouette(img, gonfle, nx) {
+  const { w, h } = img, L = Math.max(w, h), W = w / L, H = h / L;
+  const D = illuDistance(img.masque, w, h); let dmax = 0;
+  for (let k = 0; k < D.length; k++) if (D[k] > dmax) dmax = D[k];
+  const ny = Math.max(10, Math.round(nx * h / w)), marge = 1.25 * w / nx;
+  const pos = [], uv = [], idx = [], dedans = [];
+  const echant = (u, v) => Math.min(h - 1, Math.max(0, Math.round(v * (h - 1)))) * w + Math.min(w - 1, Math.max(0, Math.round(u * (w - 1))));
+  const Tmax = (gonfle || ILLU_EPAISSEUR) * dmax / L;
+  for (let face = 0; face < 2; face++) {
+    const sgn = face ? -1 : 1;
+    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+      const u = i / nx, v = j / ny, q = echant(u, v), d = img.masque[q] ? Math.max(0, D[q] - marge) / Math.max(1, dmax - marge) : 0;
+      if (face === 0) dedans.push(img.masque[q]);
+      const t = Tmax * Math.sqrt(Math.max(0, d)) * (1 - 0.15 * d);
+      pos.push((u - 0.5) * W, sgn * t, (0.5 - v) * H); uv.push(u, 1 - v);
+    }
+  }
+  const lg = nx + 1, base = (nx + 1) * (ny + 1);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const a = j * lg + i, b = a + 1, c = a + lg, e = c + 1;
+    if (!(dedans[a] || dedans[b] || dedans[c] || dedans[e])) continue;
+    idx.push(a, c, b, b, c, e, base + a, base + b, base + c, base + b, base + e, base + c);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeBoundingSphere();
+  return { geo: g, W, H };
+}
+// FORMES MODELÉES aux couleurs du dessin (bas, milieu, haut de l'illustration) — unité : hauteur = 1
+function illuTeintes(img) {
+  const { w, h, masque: m } = img, d = img.toile.getContext('2d').getImageData(0, 0, w, h).data;
+  let y0 = h, y1 = -1;
+  for (let k = 0; k < w * h; k++) if (m[k]) { const yy = (k / w) | 0; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy; }
+  const bande = (a, b) => {
+    let r = 0, g = 0, bl = 0, n = 0; const ya = Math.round(y0 + (y1 - y0) * a), yb = Math.round(y0 + (y1 - y0) * b);
+    for (let y = ya; y <= yb; y++) for (let x = 0; x < w; x++) { const q = y * w + x; if (!m[q]) continue; r += d[q * 4]; g += d[q * 4 + 1]; bl += d[q * 4 + 2]; n++; }
+    return n ? [r / n / 255, g / n / 255, bl / n / 255] : [0.5, 0.5, 0.5];
+  };
+  return { haut: bande(0, 0.12), milieu: bande(0.35, 0.6), bas: bande(0.85, 1) };
+}
+const illuMel = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const illuOmbre = (c, f) => [c[0] * f, c[1] * f, c[2] * f];
+function illuModeleGeo(pos, col) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  for (let i = 0; i < col.length; i++) { const c = Math.max(0, Math.min(1, col[i])); col[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeBoundingSphere();
+  return g;
+}
+function illuOursin(img) {
+  const T = illuTeintes(img), pos = [], col = [];
+  const corps = illuOmbre(T.milieu, 0.8), pointe = illuMel(T.haut, T.milieu, 0.3), rb = 0.27, cz = 0.30;
+  const tri = (a, b, c, ca, cb, cc) => { pos.push(...a, ...b, ...c); col.push(...ca, ...cb, ...cc); };
+  const NL = 10, NA = 16;
+  const P = (i, j) => { const th = i / NL * Math.PI, ph = j / NA * Math.PI * 2; return [rb * Math.sin(th) * Math.cos(ph), rb * Math.sin(th) * Math.sin(ph), cz + rb * 0.82 * Math.cos(th)]; };
+  const C = i => illuOmbre(corps, 0.55 + 0.45 * (1 - i / NL));
+  for (let i = 0; i < NL; i++) for (let j = 0; j < NA; j++) {
+    tri(P(i, j), P(i + 1, j), P(i + 1, j + 1), C(i), C(i + 1), C(i + 1));
+    tri(P(i, j), P(i + 1, j + 1), P(i, j + 1), C(i), C(i + 1), C(i));
+  }
+  const N = +(p.get('piquants') ?? 160);                // site : 240 ; un peu moins sur téléphone (36 oursins)
+  for (let k = 0; k < N; k++) {
+    const th = Math.acos(1 - 2 * (k + 0.5) / N), ph = k * 2.399963, dx = Math.sin(th) * Math.cos(ph), dy = Math.sin(th) * Math.sin(ph), dz = Math.cos(th);
+    if (dz < -0.3) continue;
+    const L = 0.22 + 0.07 * Math.sin(k * 12.9898), base = [dx * rb * 0.95, dy * rb * 0.95, cz + dz * rb * 0.8], tip = [dx * (rb + L), dy * (rb + L), cz + dz * (rb * 0.8 + L)];
+    let ux = -dy, uy = dx; const uz = 0, nu = Math.hypot(ux, uy) || 1; ux /= nu; uy /= nu;
+    const vx = dy * uz - dz * uy, vy = dz * ux - dx * uz, vz = dx * uy - dy * ux, e = 0.011;
+    const b0 = [base[0] + ux * e, base[1] + uy * e, base[2] + uz * e];
+    const b1 = [base[0] + (-0.5 * ux + 0.866 * vx) * e, base[1] + (-0.5 * uy + 0.866 * vy) * e, base[2] + (-0.5 * uz + 0.866 * vz) * e];
+    const b2 = [base[0] + (-0.5 * ux - 0.866 * vx) * e, base[1] + (-0.5 * uy - 0.866 * vy) * e, base[2] + (-0.5 * uz - 0.866 * vz) * e];
+    const lum = 0.75 + 0.25 * Math.max(0, dz), cb = illuOmbre(corps, lum * 1.05), ct = illuOmbre(pointe, lum * 1.1);
+    tri(b0, b1, tip, cb, cb, ct); tri(b1, b2, tip, illuOmbre(cb, 0.8), illuOmbre(cb, 0.8), illuOmbre(ct, 0.85)); tri(b2, b0, tip, cb, cb, ct);
+  }
+  return { geo: illuModeleGeo(pos, col), W: 2 * (rb + 0.29), H: 1, modele: true };
+}
+function illuAnemone(img) {
+  const T = illuTeintes(img), pos = [], col = [];
+  const tri = (a, b, c, ca, cb, cc) => { pos.push(...a, ...b, ...c); col.push(...ca, ...cb, ...cc); };
+  const rc = 0.13, hc = 0.16, NA = 14, cBas = illuOmbre(T.bas, 0.75), cHaut = T.bas;
+  for (let j = 0; j < NA; j++) {
+    const a0 = j / NA * Math.PI * 2, a1 = (j + 1) / NA * Math.PI * 2;
+    const p0 = [rc * Math.cos(a0), rc * Math.sin(a0), 0], p1 = [rc * Math.cos(a1), rc * Math.sin(a1), 0];
+    const q0 = [rc * 0.9 * Math.cos(a0), rc * 0.9 * Math.sin(a0), hc], q1 = [rc * 0.9 * Math.cos(a1), rc * 0.9 * Math.sin(a1), hc];
+    tri(p0, p1, q1, cBas, cBas, cHaut); tri(p0, q1, q0, cBas, cHaut, cHaut);
+    tri([0, 0, hc + 0.01], q0, q1, illuOmbre(T.milieu, 0.7), cHaut, cHaut);
+  }
+  for (let k = 0; k < 84; k++) {
+    const ang = k * 2.399963, rr = rc * (0.35 + 0.6 * ((k * 0.618) % 1)), x = rr * Math.cos(ang), y = rr * Math.sin(ang), z = hc;
+    const ouv = 0.25 + 0.9 * (rr / rc) + 0.15 * Math.sin(k * 7.1), Lt = 0.62 + 0.25 * Math.sin(k * 3.7), nseg = 6, w0 = 0.016;
+    let prev = [x, y, z];
+    for (let s = 1; s <= nseg; s++) {
+      const t = s / nseg, el = ouv * (0.5 + 0.9 * t);
+      const dir = [Math.cos(ang) * Math.sin(el), Math.sin(ang) * Math.sin(el), Math.cos(el)];
+      const nxt = [prev[0] + dir[0] * Lt / nseg, prev[1] + dir[1] * Lt / nseg, prev[2] + dir[2] * Lt / nseg];
+      const wA = w0 * (1 - (s - 1) / nseg * 0.8), wB = w0 * (1 - s / nseg * 0.8), px = -Math.sin(ang), py = Math.cos(ang);
+      const cA = illuMel(T.milieu, T.haut, Math.pow((s - 1) / nseg, 1.4)), cB = illuMel(T.milieu, T.haut, Math.pow(t, 1.4));
+      tri([prev[0] - px * wA, prev[1] - py * wA, prev[2]], [prev[0] + px * wA, prev[1] + py * wA, prev[2]], [nxt[0] + px * wB, nxt[1] + py * wB, nxt[2]], cA, cA, cB);
+      tri([prev[0] - px * wA, prev[1] - py * wA, prev[2]], [nxt[0] + px * wB, nxt[1] + py * wB, nxt[2]], [nxt[0] - px * wB, nxt[1] - py * wB, nxt[2]], cA, cB, cB);
+      tri([prev[0], prev[1], prev[2] - wA], [prev[0], prev[1], prev[2] + wA], [nxt[0], nxt[1], nxt[2] + wB], illuOmbre(cA, 0.85), illuOmbre(cA, 0.85), illuOmbre(cB, 0.85));
+      tri([prev[0], prev[1], prev[2] - wA], [nxt[0], nxt[1], nxt[2] + wB], [nxt[0], nxt[1], nxt[2] - wB], illuOmbre(cA, 0.85), illuOmbre(cB, 0.85), illuOmbre(cB, 0.85));
+      prev = nxt;
+    }
+  }
+  return { geo: illuModeleGeo(pos, col), W: 1.2, H: 0.9, modele: true };
+}
+// BOULE (codium) : boule lisse au léger creux, recouverte du feutre du dessin répété en miroir
+function illuBoule(img) {
+  const { w, h, masque: m } = img; let x0 = w, x1 = -1, y0 = h, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (m[y * w + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const cote = Math.round(Math.min(x1 - x0, y1 - y0) * 0.30), cx = Math.round((x0 + x1) / 2 - cote / 2), cy = Math.round(y0 + (y1 - y0) * 0.68 - cote / 2);
+  const T = 256, cv = document.createElement('canvas'); cv.width = T; cv.height = T;
+  const mg = Math.round(cote * 0.06), k = T / cote;
+  cv.getContext('2d').drawImage(img.toile, cx - mg, cy - mg, cote + 2 * mg, cote + 2 * mg, -mg * k, -mg * k, T + 2 * mg * k, T + 2 * mg * k);
+  const NL = 26, NA = 44, R = 0.5, Hs = 0.42, cz = 0.36, creux = 0.11, thC = 0.5;
+  const pos = [], uv = [], col = [], idx = [];
+  const lin = c => c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  for (let i = 0; i <= NL; i++) {
+    const th = i / NL * Math.PI; let z = cz + Hs * Math.cos(th);
+    if (th < thC) z -= creux * Math.pow(1 - th / thC, 2);
+    let f = 0.74 + 0.31 * (0.5 + 0.5 * Math.cos(th));
+    if (th < thC) f *= 0.72 + 0.28 * (th / thC);
+    f = lin(Math.min(1.05, f));
+    for (let j = 0; j <= NA; j++) {
+      const ph = j / NA * Math.PI * 2;
+      pos.push(R * Math.sin(th) * Math.cos(ph), R * Math.sin(th) * Math.sin(ph), z);
+      uv.push(j / NA * 4, i / NL * 1.6); col.push(f, f, f);
+    }
+  }
+  for (let i = 0; i < NL; i++) for (let j = 0; j < NA; j++) { const a = i * (NA + 1) + j, b = a + 1, c = a + NA + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx); g.computeBoundingSphere();
+  return { geo: g, W: 1, H: cz + Hs, toile: cv, miroir: true, ombre: true };
+}
+function illuQuad(img, plan) {
+  const L = Math.max(img.w, img.h), W = img.w / L, H = img.h / L;
+  const g = plan === 'xy' ? new THREE.PlaneGeometry(W, H) : new THREE.PlaneGeometry(W, H).rotateX(Math.PI / 2);
+  return { geo: g, W, H };
+}
+function illuCroix(img) {
+  const L = Math.max(img.w, img.h), W = img.w / L, H = img.h / L;
+  const a = new THREE.PlaneGeometry(W, H).rotateX(Math.PI / 2).translate(0, 0, H / 2), b = a.clone().rotateZ(Math.PI / 2);
+  const g = new THREE.BufferGeometry();
+  ['position', 'uv'].forEach(n => {
+    const t = a.attributes[n], u = b.attributes[n], arr = new Float32Array(t.array.length + u.array.length);
+    arr.set(t.array, 0); arr.set(u.array, t.array.length);
+    g.setAttribute(n, new THREE.BufferAttribute(arr, t.itemSize));
+  });
+  const off = a.attributes.position.count;
+  g.setIndex(Array.from(a.index.array).concat(Array.from(b.index.array).map(x => x + off)));
+  g.computeBoundingSphere();
+  return { geo: g, W, H };
+}
+// Pente du fond sous chaque individu (oursin, anémone, étoile : posés selon la pente, comme sur le site).
+// Le modèle est mesuré dans le repère « orient » (celui des points) : on le sort un instant de la scène.
+let resoudreModele; const modelePret = new Promise(r => { resoudreModele = r; });
+function normalesFond(liste) {
+  const parent = modele.parent, temp = new THREE.Group();
+  temp.add(modele); temp.updateMatrixWorld(true);
+  const ray = new THREE.Raycaster(), bas = new THREE.Vector3(0, 0, -1), o = new THREE.Vector3();
+  liste.forEach(t => {
+    o.set(t.x, t.y, t.sol + 3); ray.set(o, bas);
+    const h = ray.intersectObject(modele, true)[0];
+    if (h && h.face) { const n = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (n.z < 0) n.negate(); t.n = [n.x, n.y, n.z]; }
+  });
+  parent.add(modele); modele.updateMatrixWorld(true);
+}
+// Objet instancié d'une espèce dessinée
+function illuObjet(img, reg, liste) {
+  const nx = liste.length > 300 ? 22 : liste.length > 40 ? 44 : 64;   // site : 30 pour les bancs ; un peu plus léger sur téléphone (800 castagnoles, minuscules à l'écran)
+  const forme = reg.forme === 'silhouette' ? illuSilhouette(img, reg.epaisseur, nx)
+              : reg.forme === 'boule' ? illuBoule(img)
+              : reg.forme === 'modele' ? (reg.modele === 'oursin' ? illuOursin(img) : illuAnemone(img))
+              : reg.forme === 'croix' ? illuCroix(img)
+              : illuQuad(img, reg.forme === 'sol' ? 'xy' : 'xz');
+  const tex = new THREE.CanvasTexture(forme.toile || img.toile);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  if (forme.miroir) tex.wrapS = tex.wrapT = THREE.MirroredRepeatWrapping;
+  let mat = forme.modele ? new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })
+          : forme.ombre ? new THREE.MeshBasicMaterial({ map: tex, vertexColors: true })
+          : new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide });
+  const poisson = reg.forme === 'silhouette' && !reg.couche;
+  if (poisson) mat = onduler(mat, 'fish');
+  const im = new THREE.InstancedMesh(forme.geo, mat, liste.length);
+  const mx = new THREE.Matrix4(), q = new THREE.Quaternion(), qz = new THREE.Quaternion(), vp = new THREE.Vector3(), vs = new THREE.Vector3();
+  const haut = new THREE.Vector3(0, 0, 1), n = new THREE.Vector3(), H = forme.H;
+  liste.forEach((t, i) => {
+    const S = reg.taille * ILLU_ECHELLE * t.scale;
+    n.set(...(t.n || [0, 0, 1])); if (n.z < 0.2) n.set(0, 0, 1);
+    qz.setFromAxisAngle(haut, t.rot);
+    const sol = t.sol; let z;
+    if (poisson) { q.copy(qz); z = t.z; }                                         // poisson : droit, au-dessus du fond
+    else if (reg.forme === 'croix') { q.copy(qz); z = sol - 0.02; }               // debout, pied au sol
+    else if (reg.forme === 'boule') { q.copy(qz); z = sol - H * S * 0.08; }       // la boule reste droite
+    else if (reg.forme === 'modele') { q.setFromUnitVectors(haut, n).multiply(qz); z = sol - H * S * 0.06; }   // suit la pente
+    else { q.setFromUnitVectors(haut, n).multiply(qz); z = sol + (reg.forme === 'sol' ? 0.015 : H * S * 0.32); } // couché / à plat
+    vp.set(t.x, t.y, z); vs.setScalar(S); mx.compose(vp, q, vs); im.setMatrixAt(i, mx);
+    if (t.point) t.point.posImm.set(t.x, t.y, poisson ? z : z + H * S * 0.5);   // la fiche vise le centre de l'organisme
+  });
+  im.instanceMatrix.needsUpdate = true; im.frustumCulled = false;
+  return im;
+}
+
 const orgPoints = [], orgEspeces = {};
 precharge.organismes.then(d => {
   const fam = id => (d.especes[id] && d.especes[id].famille) || '';
   Object.assign(orgEspeces, d.especes);
   d.points.forEach(([x, y, z, id, temp]) => {
     if (!ORG_COULEURS[fam(id)] && fam(id) !== 'Magnoliopsida') return;
-    orgPoints.push({ id, prof: Math.abs(z), temp: temp ?? null, posDet: new THREE.Vector3(x, y, z + LEVE(fam(id))),
+    orgPoints.push({ id, prof: Math.abs(z), temp: temp ?? null, sol: z, posDet: new THREE.Vector3(x, y, z + LEVE(fam(id))),
                      posImm: new THREE.Vector3(x, y, z + LEVE(fam(id)) * 0.3 + 0.15) });
   });
   // --- Détections IA : pastilles ---
@@ -1417,18 +1720,27 @@ precharge.organismes.then(d => {
     matsDet.push(mat);
     groupeDet.add(new THREE.Points(geo, mat));
   }
-  // --- Vue immersive : un objet instancié par famille + touffes de posidonie ---
-  const parFamille = {};
-  d.points.forEach(([x, y, z, id]) => {
-    const f = fam(id);
+  // --- Vue immersive : une espèce = un objet instancié, fait de son illustration (ILLU_AR) ; touffes de posidonie ---
+  const parEspece = {};
+  orgPoints.forEach(o => {
+    const f = fam(o.id);
     if (!ORG_COULEURS[f]) return;                         // la posidonie est rendue en touffes, pas en organisme
-    (parFamille[f] = parFamille[f] || []).push({ x, y, z: z + LEVE(f) * 0.3, rot: Math.random() * Math.PI * 2,
-                                                  e: (0.8 + Math.random() * 0.45) * ECHELLE_ORG });
+    (parEspece[o.id] = parEspece[o.id] || []).push({ x: o.posDet.x, y: o.posDet.y, z: o.sol + LEVE(f) * 0.3, sol: o.sol, point: o,
+                                                      rot: Math.random() * Math.PI * 2, scale: 0.8 + Math.random() * 0.45 });
   });
-  for (const [f, liste] of Object.entries(parFamille)) {
-    let mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    if (f === 'Teleostei') mat = onduler(mat, 'fish');
-    groupeImm.add(instances(construireOrganisme(f), mat, liste));
+  for (const [id, liste] of Object.entries(parEspece)) {
+    const f = fam(id), reg = illuReglage(d.especes[id]);
+    const ancienne = () => {                              // forme géométrique de la famille (ancienne vue)
+      let mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+      if (f === 'Teleostei') mat = onduler(mat, 'fish');
+      groupeImm.add(instances(construireOrganisme(f), mat, liste.map(t => ({ ...t, e: t.scale * ECHELLE_ORG }))));
+    };
+    if (!reg) { ancienne(); continue; }
+    const pente = reg.forme === 'modele' || reg.forme === 'sol' || reg.couche;
+    Promise.all([illuImage(reg.image), pente ? modelePret : null]).then(([img]) => {
+      if (pente) normalesFond(liste);
+      groupeImm.add(illuObjet(img, reg, liste));
+    }).catch(e => { console.warn('ILLU AR :', e && e.message); ancienne(); });
   }
   if (d.touffes && d.touffes.length) {
     const liste = d.touffes.map(([x, y, z]) => ({ x, y, z, rot: Math.random() * Math.PI * 2, e: (0.8 + Math.random() * 0.4) * ECHELLE_TOUFFE }));
@@ -1521,12 +1833,16 @@ function toucherOrganisme(x, y) {
   if (!meilleur) { ficheCible = null; ficheEl.style.display = 'none'; return false; }
   const sp = orgEspeces[meilleur.id] || {};
   const col = sp.couleur || '#7dd3fc', sci = (sp.latin || '').replace(/^\(+|\)+$/g, '');
+  const ico = sp.illustration
+    ? `<span class="pe-ico pe-ico-illu"><img src="./naturaliste/${sp.illustration}_mini.webp" alt="" draggable="false"></span>`
+    : FAMILY_ICONS[sp.famille] ? `<span class="pe-ico" style="color:${col}">${FAMILY_ICONS[sp.famille]}</span>` : `<span class="pe-rond" style="border-color:${col}"></span>`;
+  const icoProf = '<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round"><path d="M3 5c2.2-2.2 4.4 2.2 6.6 0S14 3 16.2 5 19 5 19 5"/><path d="M12 9v11"/><polyline points="8.5,16 12,20 15.5,16"/></svg>';
+  const icoTemp = '<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4v10.5a4 4 0 11-4 0V4a2 2 0 014 0z"/><line x1="12" y1="9" x2="12" y2="14"/></svg>';
+  ficheEl.style.setProperty('--c-esp', col);
   ficheEl.innerHTML =
-    `<div class="pe" style="border-left-color:${col}">` +
-    (FAMILY_ICONS[sp.famille] ? `<span class="pe-ico" style="color:${col}">${FAMILY_ICONS[sp.famille]}</span>` : `<span class="pe-rond" style="border-color:${col}"></span>`) +
-    `<span class="pe-noms"><span class="pe-nom">${nomEspece(meilleur.id, sp)}</span>${sci ? '<i class="pe-sci">' + sci + '</i>' : ''}</span></div>` +
-    `<div class="prof"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="2" x2="12" y2="22"/><polyline points="5,15 12,22 19,15"/></svg>${nombre(meilleur.prof, 2)} m</div>` +
-    (meilleur.temp != null ? `<div class="prof"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fb7a4f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4v10.5a4 4 0 11-4 0V4a2 2 0 014 0z"/><line x1="12" y1="9" x2="12" y2="14"/></svg>${nombre(meilleur.temp, 1)} °C</div>` : '');
+    `<div class="pe">${ico}<span class="pe-noms"><span class="pe-nom">${nomEspece(meilleur.id, sp)}</span>${sci ? '<i class="pe-sci">' + sci + '</i>' : ''}</span></div>` +
+    `<div class="infos"><div class="duo"><span class="val">${icoProf}${nombre(meilleur.prof, 2)} m</span>` +
+    (meilleur.temp != null ? `<span class="val">${icoTemp}${nombre(meilleur.temp, 1)} °C</span>` : '') + `</div></div>`;
   ficheCible = meilleur;
   ficheEl.style.display = 'block';
   majFiche();
